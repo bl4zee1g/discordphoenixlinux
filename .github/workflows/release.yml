@@ -52,6 +52,7 @@ jobs:
                     previous_assets=$(gh release view "$previous_tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
                     if grep -qx 'discord-phoenix-linux-x86_64' <<<"$previous_assets"; then
                       previous_linux="${previous_tag#v}"
+                      previous_linux="${previous_linux%%-*}"
                     fi
                   fi
 

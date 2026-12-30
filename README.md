@@ -6,7 +6,7 @@ It downloads Phoenix from Discord's server, then applies a patch to remove the a
 
 ## Fork
 
-This fork publishes automated x64 Linux AppImage builds for [mise](https://mise.jdx.dev/). A GitHub Actions workflow checks Discord's Linux desktop build every hour. Whenever the build changes, it patches it and publishes a release with tag `v2.0.102043` and asset `discord-phoenix-linux-x86_64`.
+This fork publishes automated x64 Linux AppImage builds for [mise](https://mise.jdx.dev/). A GitHub Actions workflow checks Discord's Linux desktop build every hour. Whenever the build changes, it patches it and publishes a release with tag `v<version>` and asset `discord-phoenix-linux-x86_64`. Repackaged releases use a `-1`, `-2`, … tag suffix.
 
 Install it with mise:
 
