@@ -4,6 +4,14 @@ A tool to get a working Discord Phoenix build for both desktop and Android platf
 
 It downloads Phoenix from Discord's server, then applies a patch to remove the account access gate.
 
+## Fork
+
+This fork publishes automated x64 Linux AppImage builds. A GitHub Actions workflow checks Discord's Linux desktop build every hour. Whenever the build changes, it patches it and publishes a release containing the AppImage `discord-phoenix-<version>-x86_64.AppImage`. Tags look like `v2.0.102043`. I created this so the app can auto update over Obtainium, here's the link to add it:
+
+[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/refs/heads/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" width="160">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/bl4zee1g/discordphoenixlinux)
+
+Please check out the [original repository](https://github.com/Vendicated/DiscordPhoenixPatcher) to see how exactly the patching works. This fork only adds the GitHub Actions workflow and AppImage packaging script for Linux releases.
+
 ## Website
 
 You can use the live instance at https://discord-phoenix-patcher.vendicated.workers.dev/

@@ -1,0 +1,106 @@
+name: Release
+
+on:
+    schedule:
+        - cron: "0 * * * *"
+    workflow_dispatch:
+
+permissions:
+    contents: write
+
+concurrency:
+    group: release
+    cancel-in-progress: false
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+
+            - name: Resolve version
+              id: versions
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  set -euo pipefail
+
+                  manifest=$(curl -fsS --retry 3 'https://updates.discord.com/distributions/phoenix/manifests/latest?platform=linux&arch=x64&channel=development')
+                  linux_version=$(jq -r '.full.host_version | join(".")' <<<"$manifest")
+                  linux_url=$(jq -r '.full.url' <<<"$manifest")
+                  linux_sha256=$(jq -r '.full.package_sha256' <<<"$manifest")
+                  if ! [[ "$linux_version" =~ ^[0-9]+(\.[0-9]+)+$ && "$linux_sha256" =~ ^[a-f0-9]{64}$ ]]; then
+                    echo "Unexpected Linux desktop manifest: $manifest" >&2
+                    exit 1
+                  fi
+                  if [[ "$linux_url" != "https://development.dl2.discordapp.net/distro/phoenix/development/linux/x64/$linux_version/full.distro" ]]; then
+                    echo "Unexpected desktop package URL: $linux_url" >&2
+                    exit 1
+                  fi
+
+                  # The latest release's AppImage asset name tells us which version is already published.
+                  previous_linux=""
+                  previous_tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName' 2>/dev/null || true)
+                  if [ -n "$previous_tag" ]; then
+                    previous_assets=$(gh release view "$previous_tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+                    previous_linux=$(sed -nE 's/^discord-phoenix-([0-9]+\.[0-9.]+)-x86_64\.AppImage$/\1/p' <<<"$previous_assets" | head -n 1)
+                  fi
+
+                  if [ "$linux_version" = "$previous_linux" ]; then changed=false; else changed=true; fi
+
+                  {
+                    echo "linux_version=$linux_version"
+                    echo "linux_url=$linux_url"
+                    echo "linux_sha256=$linux_sha256"
+                    echo "changed=$changed"
+                  } >> "$GITHUB_OUTPUT"
+
+            - name: Install packaging tools
+              if: steps.versions.outputs.changed == 'true'
+              run: |
+                  set -euo pipefail
+                  sudo apt-get update
+                  sudo apt-get install -y squashfs-tools
+                  curl -fsSL --retry 3 -o /tmp/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+                  chmod +x /tmp/appimagetool
+
+            - name: Build the Linux AppImage
+              if: steps.versions.outputs.changed == 'true'
+              run: |
+                  set -euo pipefail
+                  version="${{ steps.versions.outputs.linux_version }}"
+                  curl -fsSL --retry 3 -o full.distro "${{ steps.versions.outputs.linux_url }}"
+                  node scripts/patchDesktop.ts \
+                    --platform linux \
+                    --architecture x64 \
+                    --input full.distro \
+                    --sha256 "${{ steps.versions.outputs.linux_sha256 }}" \
+                    --output "discord-phoenix-$version-linux-x64"
+                  mkdir -p assets
+                  node scripts/packageAppImage.ts \
+                    --input "discord-phoenix-$version-linux-x64" \
+                    --version "$version" \
+                    --appimagetool /tmp/appimagetool \
+                    --output "assets/discord-phoenix-$version-x86_64.AppImage"
+
+            - name: Publish the release
+              if: steps.versions.outputs.changed == 'true'
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  set -euo pipefail
+                  version="${{ steps.versions.outputs.linux_version }}"
+                  gh release create "v$version" assets/* \
+                    --title "Discord Phoenix Linux $version" \
+                    --notes "Patched Discord Phoenix desktop build $version for x64 Linux, packaged as an AppImage (new)."
+
+            - name: Nothing to release
+              if: steps.versions.outputs.changed == 'false'
+              run: echo "Linux ${{ steps.versions.outputs.linux_version }} is already released."
