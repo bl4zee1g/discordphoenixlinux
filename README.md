@@ -6,9 +6,16 @@ It downloads Phoenix from Discord's server, then applies a patch to remove the a
 
 ## Fork
 
-This fork publishes automated x64 Linux AppImage builds. A GitHub Actions workflow checks Discord's Linux desktop build every hour. Whenever the build changes, it patches it and publishes a release containing the AppImage `discord-phoenix-<version>-x86_64.AppImage`. Tags look like `v2.0.102043`. I created this so the app can auto update over Obtainium, here's the link to add it:
+This fork publishes automated x64 Linux AppImage builds for [mise](https://mise.jdx.dev/). A GitHub Actions workflow checks Discord's Linux desktop build every hour. Whenever the build changes, it patches it and publishes a release with tag `v2.0.102043` and asset `discord-phoenix-linux-x86_64`.
 
-[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/refs/heads/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" width="160">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/bl4zee1g/discordphoenixlinux)
+Install it with mise:
+
+```sh
+mise use -g github:bl4zee1g/discordphoenixlinux@latest
+discord-phoenix
+```
+
+The first launch adds the app to your launcher by writing a desktop entry and icon into `~/.local/share/applications` and `~/.local/share/icons`.
 
 Please check out the [original repository](https://github.com/Vendicated/DiscordPhoenixPatcher) to see how exactly the patching works. This fork only adds the GitHub Actions workflow and AppImage packaging script for Linux releases.
 

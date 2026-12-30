@@ -45,12 +45,14 @@ jobs:
                     exit 1
                   fi
 
-                  # The latest release's AppImage asset name tells us which version is already published.
+                  # The latest release tag and asset tell us which version is already published.
                   previous_linux=""
                   previous_tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName' 2>/dev/null || true)
                   if [ -n "$previous_tag" ]; then
                     previous_assets=$(gh release view "$previous_tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
-                    previous_linux=$(sed -nE 's/^discord-phoenix-([0-9]+\.[0-9.]+)-x86_64\.AppImage$/\1/p' <<<"$previous_assets" | head -n 1)
+                    if grep -qx 'discord-phoenix-linux-x86_64' <<<"$previous_assets"; then
+                      previous_linux="${previous_tag#v}"
+                    fi
                   fi
 
                   if [ "$linux_version" = "$previous_linux" ]; then changed=false; else changed=true; fi
@@ -88,7 +90,7 @@ jobs:
                     --input "discord-phoenix-$version-linux-x64" \
                     --version "$version" \
                     --appimagetool /tmp/appimagetool \
-                    --output "assets/discord-phoenix-$version-x86_64.AppImage"
+                    --output "assets/discord-phoenix-linux-x86_64"
 
             - name: Publish the release
               if: steps.versions.outputs.changed == 'true'
@@ -99,7 +101,7 @@ jobs:
                   version="${{ steps.versions.outputs.linux_version }}"
                   gh release create "v$version" assets/* \
                     --title "Discord Phoenix Linux $version" \
-                    --notes "Patched Discord Phoenix desktop build $version for x64 Linux, packaged as an AppImage (new)."
+                    --notes "Patched Discord Phoenix desktop build $version for x64 Linux, packaged as an AppImage. Install with mise: mise use -g github:bl4zee1g/discordphoenixlinux@latest"
 
             - name: Nothing to release
               if: steps.versions.outputs.changed == 'false'

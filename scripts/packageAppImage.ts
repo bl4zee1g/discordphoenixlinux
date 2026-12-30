@@ -23,7 +23,7 @@ async function main() {
     if (values.help) {
         console.log(
             `
-Usage: node scripts/packageAppImage.ts --input DIR --version VERSION --output FILE.AppImage [--appimagetool PATH] [--force|-f]
+Usage: node scripts/packageAppImage.ts --input DIR --version VERSION --output FILE [--appimagetool PATH] [--force|-f]
 
 Packages a patched Linux desktop build directory as an x86_64 AppImage.
 --appimagetool defaults to appimagetool on PATH; it can be an AppImage file.
@@ -85,10 +85,32 @@ Packages a patched Linux desktop build directory as an x86_64 AppImage.
         const appRun = join(appDir, "AppRun");
         await writeFile(
             appRun,
-            `#!/bin/sh
-HERE="$(dirname "$(readlink -f "$0")")"
-exec "$HERE/usr/bin/discord-phoenix" "$@"
-`,
+            [
+                "#!/bin/sh",
+                "",
+                'SELF=$(readlink -f "$0")',
+                "HERE=${SELF%/*}",
+                "",
+                'ICON_DIR="$HOME/.local/share/icons/hicolor/512x512/apps"',
+                'ICON="$ICON_DIR/com.discord.libdiscord.png"',
+                'if [ ! -f "$ICON" ] || [ "$HERE/com.discord.libdiscord.png" -nt "$ICON" ]; then',
+                '    mkdir -p "$ICON_DIR" 2>/dev/null || true',
+                '    cp -f "$HERE/com.discord.libdiscord.png" "$ICON" 2>/dev/null || true',
+                '    gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || true',
+                "fi",
+                "",
+                'DESKTOP_DIR="$HOME/.local/share/applications"',
+                "ENTRY=com.discord.libdiscord.desktop",
+                'mkdir -p "$DESKTOP_DIR" 2>/dev/null || true',
+                "{",
+                '    grep -v -e "^Exec=" -e "^Icon=" "$HERE/com.discord.libdiscord.desktop"',
+                `    printf 'Icon=%s\\nExec="%s" %%u\\n' "$ICON" "\${APPIMAGE:-$SELF}"`,
+                `} > "$DESKTOP_DIR/$ENTRY" 2>/dev/null || true`,
+                'update-desktop-database "$DESKTOP_DIR" 2>/dev/null || true',
+                "",
+                'exec "$HERE/usr/bin/discord-phoenix" "$@"',
+                ""
+            ].join("\n"),
             { mode: 0o755 }
         );
         await chmod(appRun, 0o755);
